@@ -20,9 +20,18 @@ dev = [
 images = [
     "Pillow>=10.0",
 ]
+# The desktop app: its own window (Edge WebView2) and a tray icon.
+desktop = [
+    "pywebview>=6.0",
+    "pystray>=0.19",
+    "Pillow>=10.0",
+]
 
 [project.scripts]
 agent-swarm = "engine.cli:main"
+
+[project.gui-scripts]
+agent-swarm-desktop = "engine.desktop:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

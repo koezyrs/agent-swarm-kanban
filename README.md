@@ -23,6 +23,15 @@ cd web; pnpm install; pnpm build; cd ..
 
 Run `.\hq.ps1 doctor` to check the tools above, and `.\hq.ps1 --help` for the CLI.
 
+### Desktop app
+
+```powershell
+pip install -e .[desktop]
+.\scripts\start-desktop.ps1
+```
+
+It opens Agent Swarm in its own window with an icon in the Windows tray. Closing the window keeps the agents running; use **Thoát** in the tray menu to stop. The tray menu can also pause the agents and start Agent Swarm with Windows. Opening it again shows the same window, and it never starts a second server for the same data.
+
 ## Where things live
 
 | Folder | What | Notes |

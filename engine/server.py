@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
 from engine import __version__, paths
@@ -82,6 +82,8 @@ class ServerContext:
     wake: threading.Event = field(default_factory=threading.Event)
     clone_jobs: machine_admin.CloneJobs = field(default_factory=lambda: machine_admin.CloneJobs())
     agent_api: ThreadingHTTPServer | None = None
+    # Set by the desktop app: brings its window to the front (a second launch asks for this).
+    desktop_show: Callable[[], None] | None = None
 
 
 def _detect_tailscale_info() -> dict[str, Any]:
@@ -737,9 +739,19 @@ def _make_handler(ctx: ServerContext):
                         {
                             "ok": True,
                             "version": __version__,
+                            "app": "agent-swarm",
+                            "home": str(ctx.root_dir),
+                            "desktop": ctx.desktop_show is not None,
                             **_settings_payload(ctx.db),
                         },
                     )
+                    return
+
+                # POST /api/desktop/show: a second launch of the desktop app shows this window
+                if method == "POST" and path == "/api/desktop/show":
+                    if ctx.desktop_show is not None:
+                        ctx.desktop_show()
+                    self._send_json(200, {"ok": True, "shown": ctx.desktop_show is not None})
                     return
 
                 # GET /api/board
@@ -1965,7 +1977,32 @@ def create_app_server(
     return httpd, ctx, stop_event
 
 
-def serve_forever(
+class RunningServer:
+    """A started app server: the HTTP server, its context, and how to stop it."""
+
+    def __init__(self, httpd: ThreadingHTTPServer, ctx: ServerContext, stop_event: threading.Event):
+        self.httpd = httpd
+        self.ctx = ctx
+        self.stop_event = stop_event
+        self.thread: threading.Thread | None = None
+
+    @property
+    def port(self) -> int:
+        return int(self.httpd.server_port)
+
+    def stop(self) -> None:
+        self.stop_event.set()
+        self.ctx.wake.set()
+        agent_api = self.ctx.agent_api
+        if agent_api is not None:
+            agent_api.shutdown()
+            agent_api.server_close()
+        if self.thread is not None:
+            self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def start_server(
     *,
     host: str = "127.0.0.1",
     port: int = 8787,
@@ -1973,7 +2010,9 @@ def serve_forever(
     config_dir: Path | str | None = None,
     web_dist: Path | str | None = None,
     enable_poller: bool = True,
-) -> None:
+    background: bool = False,
+) -> RunningServer:
+    """Create the app server and its side services; serve in a thread when `background`."""
     httpd, ctx, stop_event = create_app_server(
         host=host,
         port=port,
@@ -1983,21 +2022,38 @@ def serve_forever(
         enable_poller=enable_poller,
     )
     print(f"Agent Swarm server listening on http://{host}:{httpd.server_port}", flush=True)
-    agent_api = ctx.agent_api = _start_agent_api(ctx)
+    ctx.agent_api = _start_agent_api(ctx)
     threading.Thread(target=_refresh_icons, args=(ctx,), name="project-icons", daemon=True).start()
+    running = RunningServer(httpd, ctx, stop_event)
+    if background:
+        running.thread = threading.Thread(target=httpd.serve_forever, name="AgentSwarm-HTTP", daemon=True)
+        running.thread.start()
+    return running
+
+
+def serve_forever(
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    db_path: Path | str | None = None,
+    config_dir: Path | str | None = None,
+    web_dist: Path | str | None = None,
+    enable_poller: bool = True,
+) -> None:
+    running = start_server(
+        host=host,
+        port=port,
+        db_path=db_path,
+        config_dir=config_dir,
+        web_dist=web_dist,
+        enable_poller=enable_poller,
+    )
     try:
-        httpd.serve_forever()
+        running.httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        stop_event.set()
-        ctx.wake.set()
-        agent_api = ctx.agent_api
-        if agent_api is not None:
-            agent_api.shutdown()
-            agent_api.server_close()
-        httpd.shutdown()
-        httpd.server_close()
+        running.stop()
 
 
 def _refresh_icons(ctx: ServerContext) -> None:
