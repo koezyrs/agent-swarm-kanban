@@ -8,11 +8,15 @@ from engine import ROOT_DIR
 from engine.config_loader import ConfigError, load_config, resolve_role
 
 
-def test_live_config_is_valid():
-    cfg = load_config(ROOT_DIR / "config")
-    assert cfg.providers
-    assert cfg.roles
-    assert cfg.workflows
+def test_builtin_defaults_are_valid(tmp_path: Path):
+    """A fresh install gets config/defaults/: every role has a prompt, every stage a role."""
+    cfg = load_config(tmp_path / "config")
+    assert cfg.providers == {} and cfg.roles and cfg.workflows
+    for role_id, role in cfg.roles.items():
+        assert (ROOT_DIR / role.get("prompt", f"prompts/{role_id}.md")).exists(), role_id
+    for wf_id, wf in cfg.workflows.items():
+        for stage in wf.get("stages") or []:
+            assert stage in cfg.roles or stage == "ci_running", (wf_id, stage)
 
 
 def test_three_layer_override_precedence(sample_config_dir: Path):

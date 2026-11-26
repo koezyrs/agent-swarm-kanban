@@ -82,6 +82,7 @@ def test_new_provider_has_builtin_tiers(tmp_path):
 
 def test_setup_status(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_check, "_run", lambda cmd, timeout=10.0: (True, "v1"))
+    monkeypatch.setattr(setup_check, "_glab_hosts", lambda: ["git.example.com"])
     cfg_dir = _fresh_config(tmp_path)
     status = setup_check.setup_status(load_config(cfg_dir), StubOrca(), refresh=True)
     assert status["tools_ok"] and not status["complete"]
@@ -97,6 +98,7 @@ def test_setup_status(tmp_path, monkeypatch):
 
 def test_server_starts_with_empty_config(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_check, "_run", lambda cmd, timeout=10.0: (False, ""))
+    monkeypatch.setattr(setup_check, "_glab_hosts", lambda: [])
     httpd, ctx, stop_event = create_app_server(
         host="127.0.0.1",
         port=0,
