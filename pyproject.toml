@@ -33,6 +33,9 @@ agent-swarm = "engine.cli:main"
 [project.gui-scripts]
 agent-swarm-desktop = "engine.desktop:main"
 
+[tool.setuptools.packages.find]
+include = ["engine*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
