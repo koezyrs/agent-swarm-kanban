@@ -13,6 +13,14 @@ Agent Swarm does not call model APIs itself. It launches the official CLIs (`cla
 - At least one agent CLI, logged in: Claude Code, Codex, Antigravity/Gemini or Copilot. Cross-vendor review needs two different vendors.
 - Unity Hub and the editor versions your projects use (Unity projects only)
 
+## Install
+
+Download `AgentSwarm-Setup-<version>.exe` from [Releases](https://github.com/koezyrs/agent-swarm-kanban/releases) and run it. It installs for your user only (no admin rights) into `%LOCALAPPDATA%\Programs\AgentSwarm`, with Python included, and adds a desktop icon. Windows SmartScreen may warn because the installer is not signed: choose **More info → Run anyway**.
+
+The first start opens a getting-started page that checks the tools above and helps you add agents and a project. The `hq` command (`hq doctor`, `hq status`, `hq import-data`) is added to PATH unless you untick it.
+
+To build the installer yourself: `.\scriptsuild-installer.ps1` (needs Python of the bundled minor version, pnpm, and downloads Inno Setup into `.tools\` when it is missing).
+
 ## Run from source
 
 ```powershell

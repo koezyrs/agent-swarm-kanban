@@ -1,2 +1,3 @@
 allowBuilds:
-  esbuild: set this to true or false
+  # esbuild's install script only checks its binary; vite builds fine without it.
+  esbuild: false

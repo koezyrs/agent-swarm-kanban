@@ -19,3 +19,6 @@ web/dist/
 config/*.yaml
 !config/studio.example.yaml
 projects/
+
+# Build tools downloaded by scripts/build-installer.ps1
+.tools/

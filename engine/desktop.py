@@ -29,6 +29,10 @@ LOCK_FILE = "desktop.json"
 AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 AUTOSTART_VALUE = "AgentSwarm"
 ICON_FILES = ("web/dist/icon-192.png", "web/public/icon-192.png")
+WINDOW_ICON = "assets/agent-swarm.ico"
+# The installer checks this mutex to ask the person to quit the app before an update.
+MUTEX_NAME = "AgentSwarmDesktop"
+APP_USER_MODEL_ID = "AgentSwarm.Desktop"
 
 
 # ---------------------------------------------------------------- one instance
@@ -163,11 +167,47 @@ def set_autostart(enabled: bool) -> None:
 def _icon_image() -> Any:
     from PIL import Image
 
-    for rel in ICON_FILES:
+    for rel in (*ICON_FILES, WINDOW_ICON):
         path = paths.APP_DIR / rel
         if path.exists():
             return Image.open(path)
     return Image.new("RGBA", (64, 64), (79, 70, 229, 255))
+
+
+def _windows_identity() -> Any:
+    """Own taskbar identity (not python's) and the installer's mutex. Returns the mutex handle."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+    except (AttributeError, OSError):
+        pass
+    try:
+        return ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX_NAME)
+    except (AttributeError, OSError):
+        return None
+
+
+def _set_window_icon(title: str) -> None:
+    """pywebview's WinForms window uses pythonw's icon; swap in the app icon."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    icon_path = paths.APP_DIR / WINDOW_ICON
+    if not icon_path.exists():
+        return
+    user32 = ctypes.windll.user32
+    hwnd = user32.FindWindowW(None, title)
+    if not hwnd:
+        return
+    lr_loadfromfile, image_icon, wm_seticon = 0x10, 1, 0x80
+    for kind, size in ((0, 16), (1, 32)):  # ICON_SMALL, ICON_BIG
+        handle = user32.LoadImageW(None, str(icon_path), image_icon, size, size, lr_loadfromfile)
+        if handle:
+            user32.SendMessageW(hwnd, wm_seticon, kind, handle)
 
 
 def _log_to_file() -> None:
@@ -261,6 +301,7 @@ class DesktopApp:
                 APP_NAME, self.url, width=1280, height=860, min_size=(420, 600), hidden=self.minimized
             )
             self.window.events.closing += self._on_closing
+            self.window.events.shown += lambda: _set_window_icon(APP_NAME)
             self.running.ctx.desktop_show = self.show
             self.tray = self._build_tray()
             self.tray.run_detached()
@@ -285,6 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     _log_to_file()
+    _mutex = _windows_identity()  # noqa: F841 - held until the process ends
     home = paths.home_dir()
     existing = find_running(home, args.port)
     if existing is not None:

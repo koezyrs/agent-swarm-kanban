@@ -72,3 +72,13 @@ def test_launch_command(monkeypatch):
     assert desktop.launch_command().endswith("-m engine.desktop --minimized")
     monkeypatch.setenv("AGENT_SWARM_LAUNCH_CMD", '"C:/App/AgentSwarm.exe"')
     assert desktop.launch_command() == '"C:/App/AgentSwarm.exe" --minimized'
+
+
+def test_installer_matches_desktop_app():
+    """The installer and the app must agree on the mutex, the Run value and the taskbar id."""
+    iss = (paths.APP_DIR / "installer" / "AgentSwarm.iss").read_text(encoding="utf-8-sig")
+    assert f"AppMutex={desktop.MUTEX_NAME}" in iss
+    assert f'ValueName: "{desktop.AUTOSTART_VALUE}"' in iss
+    assert f"'{desktop.AUTOSTART_VALUE}'" in iss  # removed again on uninstall
+    assert f'AppUserModelID: "{desktop.APP_USER_MODEL_ID}"' in iss
+    assert (paths.APP_DIR / desktop.WINDOW_ICON).exists()
