@@ -20,6 +20,9 @@ PATH_COLUMNS = {
     "runs": ("prompt_path", "result_path"),
     "tasks": ("spec_path", "plan_path"),
 }
+# An agent that is still running writes its result to the path in its prompt (the old
+# folder), so an unfinished run keeps that result path and the new server reads it there.
+KEEP_WHEN = {("runs", "result_path"): "finished_at IS NULL"}
 SKIP_DATA = {paths.DB_NAME, paths.DB_NAME + "-wal", paths.DB_NAME + "-shm"}
 
 
@@ -50,9 +53,11 @@ def _rewrite_paths(db_file: Path, old_data: Path, new_data: Path) -> int:
             for col in cols:
                 if col not in existing:
                     continue
+                keep = KEEP_WHEN.get((table, col))
+                extra = f" AND NOT ({keep})" if keep else ""
                 for old in old_prefixes:
                     cur = conn.execute(
-                        f"UPDATE {table} SET {col} = ? || substr({col}, ?) WHERE {col} LIKE ? ESCAPE '\\'",
+                        f"UPDATE {table} SET {col} = ? || substr({col}, ?) WHERE {col} LIKE ? ESCAPE '\\'{extra}",
                         (str(new_data), len(old) + 1, old.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"),
                     )
                     changed += cur.rowcount

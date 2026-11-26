@@ -43,6 +43,10 @@ def _old_folder(tmp_path):
     result.write_text("{}", encoding="utf-8")
     db.create_run(run_id="r1", task_id=task.id, role="implementer", provider="claude",
                   prompt_path=str(result.with_name("prompt.md")), result_path=str(result))
+    db.create_run(run_id="r2", task_id=task.id, role="implementer", provider="claude",
+                  prompt_path=str(result.with_name("prompt.md")), result_path=str(result))
+    with sqlite3.connect(old / "data" / paths.DB_NAME) as conn:
+        conn.execute("update runs set finished_at = '2026-01-01T00:00:00+00:00' where run_id = 'r1'")
     (old / "projects" / "demo").mkdir(parents=True)
     (old / "projects" / "demo" / "AGENTS.override.md").write_text("rules", encoding="utf-8")
     (old / "prompts").mkdir()
@@ -62,9 +66,12 @@ def test_import_copies_and_rewrites_paths(tmp_path):
     assert report["edited_prompts"] == ["prompts/reviewer.md"]
     assert report["paths_rewritten"] >= 2
     conn = sqlite3.connect(home / "data" / paths.DB_NAME)
-    (result_path,) = conn.execute("select result_path from runs").fetchone()
+    (done_path,) = conn.execute("select result_path from runs where run_id = 'r1'").fetchone()
+    (running_path,) = conn.execute("select result_path from runs where run_id = 'r2'").fetchone()
     conn.close()
-    assert result_path.startswith(str((home / "data").resolve()))
+    assert done_path.startswith(str((home / "data").resolve()))
+    # A running agent still writes to the old folder.
+    assert running_path.startswith(str((old / "data").resolve()))
 
 
 def test_import_refuses_existing_data(tmp_path):
