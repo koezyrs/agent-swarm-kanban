@@ -483,6 +483,8 @@ def _settings_payload(db: Database) -> dict[str, Any]:
         "max_concurrent_workers": db.get_max_concurrent_workers(),
         "auto_poll_enabled": db.is_auto_poll_enabled(),
         "poll_interval_seconds": db.get_poll_interval_seconds(),
+        # The getting-started page opens by itself only until it was seen once.
+        "setup_seen": (db.get_setting("setup_seen", "false") or "false").lower() == "true",
     }
 
 
@@ -1579,6 +1581,8 @@ def _make_handler(ctx: ServerContext):
                     if "max_concurrent_workers" in body:
                         mc = max(1, min(16, int(body["max_concurrent_workers"])))
                         ctx.db.set_setting("max_concurrent_workers", str(mc))
+                    if "setup_seen" in body:
+                        ctx.db.set_setting("setup_seen", "true" if body["setup_seen"] else "false")
                     if "poll_interval_seconds" in body:
                         pi = max(5, min(3600, int(body["poll_interval_seconds"])))
                         ctx.db.set_setting("poll_interval_seconds", str(pi))

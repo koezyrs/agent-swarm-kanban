@@ -24,7 +24,7 @@ export const T = {
   navSetup: "Bắt đầu",
   // Getting started (first run)
   setupTitle: "Bắt đầu với Agent Swarm",
-  setupSubtitle: "Ba bước để giao việc đầu tiên cho đội AI. Bạn có thể quay lại trang này bất cứ lúc nào.",
+  setupSubtitle: "Ba bước để giao việc đầu tiên cho đội AI. Mở lại trang này bất cứ lúc nào từ menu ⋯ ở góc trên bên phải.",
   setupStepTools: "1. Công cụ cần có",
   setupStepToolsHint: "Cài các công cụ còn thiếu rồi bấm Kiểm tra lại.",
   setupRecheck: "Kiểm tra lại",
@@ -78,6 +78,8 @@ export const T = {
   menuNotifyDenied: "Trình duyệt đã chặn thông báo",
   menuNotifyUnsupported: "Trình duyệt không hỗ trợ thông báo",
   menuTheme: "Giao diện tối",
+  menuSetup: "Hướng dẫn bắt đầu",
+  menuSetupHint: "Kiểm tra công cụ, thêm agent và dự án",
   toastPaused: "Đã tạm dừng",
   toastResumed: "Đã tiếp tục",
   toastAutoOn: "Đã bật Tự động chạy",

@@ -129,6 +129,8 @@ export interface Settings {
   max_concurrent_workers: number;
   auto_poll_enabled: boolean;
   poll_interval_seconds: number;
+  /** The getting-started page was opened once; it no longer opens by itself. */
+  setup_seen: boolean;
 }
 
 export interface ProviderTier {

@@ -122,3 +122,29 @@ def test_server_starts_with_empty_config(tmp_path, monkeypatch):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=2)
+
+
+def test_setup_seen_setting(tmp_path):
+    httpd, ctx, stop_event = create_app_server(
+        host="127.0.0.1",
+        port=0,
+        db_path=tmp_path / "data" / "agent_hq.db",
+        config_dir=_fresh_config(tmp_path),
+        web_dist=tmp_path / "dist",
+        gitlab=MockGitLab(),
+        orca=MockOrca(root_dir=tmp_path),
+        enable_poller=False,
+    )
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        rc, health = _req(base, "GET", "/api/health")
+        assert health["setup_seen"] is False
+        rc, res = _req(base, "POST", "/api/settings", {"setup_seen": True})
+        assert rc == 200 and res["settings"]["setup_seen"] is True
+    finally:
+        stop_event.set()
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=2)

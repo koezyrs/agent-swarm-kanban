@@ -294,14 +294,25 @@ export const App: React.FC = () => {
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
   }, []);
 
-  // A fresh install has no agents or projects yet: open the getting-started page once.
-  const needsSetup = board !== null && (Object.keys(board.providers).length === 0 || Object.keys(board.projects).length === 0);
-  const setupShown = useRef(false);
+  // A fresh install (no agents or projects) opens the getting-started page by itself,
+  // only until it has been seen once. Afterwards it lives in the ⋯ menu.
+  const setupChecked = useRef(false);
   useEffect(() => {
-    if (!board || setupShown.current) return;
-    setupShown.current = true;
-    if (needsSetup && view === "inbox") goTo("setup");
-  }, [board, needsSetup, view, goTo]);
+    if (!board || setupChecked.current) return;
+    setupChecked.current = true;
+    const needsSetup = Object.keys(board.providers).length === 0 || Object.keys(board.projects).length === 0;
+    if (needsSetup && !board.settings.setup_seen && view === "inbox") goTo("setup");
+  }, [board, view, goTo]);
+
+  // Leaving the page counts as seen.
+  const prevView = useRef(view);
+  useEffect(() => {
+    const left = prevView.current === "setup" && view !== "setup";
+    prevView.current = view;
+    if (left && board && !board.settings.setup_seen) {
+      void api.updateSettings({ setup_seen: true }).then(refreshVoid, () => undefined);
+    }
+  }, [view, board, refreshVoid]);
 
   const navItems: Array<{ id: ViewTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: "inbox", label: T.navInbox, icon: <Inbox size={17} />, badge: attentionCount },
@@ -309,7 +320,7 @@ export const App: React.FC = () => {
     { id: "team", label: T.navTeam, icon: <Users size={17} /> },
     { id: "projects", label: T.navProjects, icon: <FolderGit2 size={17} /> },
     { id: "archive", label: T.navArchive, icon: <Archive size={17} /> },
-    ...(needsSetup || view === "setup" ? [{ id: "setup" as ViewTab, label: T.navSetup, icon: <Rocket size={17} /> }] : []),
+    ...(view === "setup" ? [{ id: "setup" as ViewTab, label: T.navSetup, icon: <Rocket size={17} /> }] : []),
   ];
 
   return (
@@ -355,6 +366,7 @@ export const App: React.FC = () => {
             onRunNow={() => void runNow()}
             onToggleNotify={() => void toggleNotify()}
             onToggleTheme={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+            onOpenSetup={() => goTo("setup")}
           />
         </header>
 

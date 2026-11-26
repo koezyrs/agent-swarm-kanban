@@ -21,6 +21,7 @@ interface StatusStripProps {
   onRunNow: () => void;
   onToggleNotify: () => void;
   onToggleTheme: () => void;
+  onOpenSetup: () => void;
 }
 
 const DISMISSED_KEY = "agent-hq-dismissed-alerts";
@@ -42,6 +43,7 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
   onRunNow,
   onToggleNotify,
   onToggleTheme,
+  onOpenSetup,
 }) => {
   const now = useNow(1000);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -216,6 +218,20 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
               >
                 <span className="menu-item-label">{T.menuTheme}</span>
                 <span className={`switch ${dark ? "on-brand" : ""}`} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitem"
+                onClick={() => {
+                  onOpenSetup();
+                  setMenuOpen(false);
+                }}
+              >
+                <span>
+                  <span className="menu-item-label">{T.menuSetup}</span>
+                  <span className="menu-item-hint">{T.menuSetupHint}</span>
+                </span>
               </button>
             </div>
           )}
