@@ -77,6 +77,14 @@ cd web; pnpm dev                    # Vite on :5173, proxies /api to :8787
 cd web; pnpm build                  # type check + build
 ```
 
+## Releasing
+
+1. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+2. The **Release** workflow tests, builds `AgentSwarm-Setup-0.2.0.exe` and publishes it as a GitHub Release (the tag sets the app version).
+3. Installed copies check for a new release a few seconds after they start and then every 6 hours. A **Bản mới** badge appears in the web app and an item in the tray menu; one click downloads the setup, checks its SHA-256, closes the app, installs silently and opens it again. Agents running in Orca keep running.
+
+"Run workflow" on the Release workflow builds the installer as an artifact without publishing. A copy run from a git checkout never updates itself (use `git pull`); it only shows the badge with a link to the release page.
+
 ## License
 
 MIT

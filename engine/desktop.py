@@ -246,12 +246,9 @@ class DesktopApp:
         if self.quitting.is_set():
             return True
         self.window.hide()
-        if not self.hidden_once and self.tray is not None:
+        if not self.hidden_once:
             self.hidden_once = True
-            try:
-                self.tray.notify("Agent Swarm vẫn chạy nền. Mở lại hoặc thoát từ biểu tượng ở khay.", APP_NAME)
-            except Exception:  # noqa: BLE001 - a missing notification is harmless
-                pass
+            self._notify("Agent Swarm vẫn chạy nền. Mở lại hoặc thoát từ biểu tượng ở khay.")
         return False
 
     # Tray
@@ -262,6 +259,36 @@ class DesktopApp:
 
     def _toggle_autostart(self, *_: Any) -> None:
         set_autostart(not autostart_enabled())
+
+    # Updates
+    def _update_ready(self) -> bool:
+        status = self.running.ctx.updater.status()
+        return bool(status["can_install"]) and status["state"] not in ("downloading", "installing")
+
+    def _update_label(self, _item: Any = None) -> str:
+        return f"Cập nhật lên bản {self.running.ctx.updater.status()['latest']}"
+
+    def _install_update(self, *_: Any) -> None:
+        from engine.server import begin_update
+
+        try:
+            begin_update(self.running.ctx)
+            self._notify("Đang tải bản cập nhật. Agent Swarm sẽ tự mở lại sau khi cài xong.")
+        except ValueError as exc:
+            self._notify(str(exc))
+
+    def _on_update_found(self, status: dict[str, Any]) -> None:
+        if self.tray is not None:
+            self.tray.update_menu()
+        self._notify(f"Có bản mới {status['latest']}. Mở menu ở khay để cập nhật.")
+
+    def _notify(self, text: str) -> None:
+        if self.tray is None:
+            return
+        try:
+            self.tray.notify(text, APP_NAME)
+        except Exception:  # noqa: BLE001 - a missing notification is harmless
+            pass
 
     def quit(self, *_: Any) -> None:
         self.quitting.set()
@@ -276,6 +303,7 @@ class DesktopApp:
         menu = pystray.Menu(
             pystray.MenuItem("Mở Agent Swarm", lambda *_: self.show(), default=True),
             pystray.MenuItem("Mở trong trình duyệt", lambda *_: webbrowser.open(self.url)),
+            pystray.MenuItem(self._update_label, self._install_update, visible=lambda _item: self._update_ready()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
                 "Tạm dừng agent", self._toggle_pause, checked=lambda _item: self.running.ctx.db.is_paused()
@@ -303,6 +331,8 @@ class DesktopApp:
             self.window.events.closing += self._on_closing
             self.window.events.shown += lambda: _set_window_icon(APP_NAME)
             self.running.ctx.desktop_show = self.show
+            self.running.ctx.desktop_quit = self.quit
+            self.running.ctx.updater.on_found = self._on_update_found
             self.tray = self._build_tray()
             self.tray.run_detached()
             storage = paths.data_dir() / "webview"
@@ -323,7 +353,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-swarm-desktop", description="Agent Swarm desktop app")
     parser.add_argument("--minimized", action="store_true", help="Start in the tray without opening the window")
     parser.add_argument("--port", type=int, default=FIRST_PORT, help="First port to try (default 8787)")
+    parser.add_argument("--home", default="", help=f"Home folder for config and data (sets {paths.HOME_ENV})")
     args = parser.parse_args(argv)
+    if args.home:
+        os.environ[paths.HOME_ENV] = args.home
 
     _log_to_file()
     _mutex = _windows_identity()  # noqa: F841 - held until the process ends

@@ -75,6 +75,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "{#AppExeArgs}"; WorkingDir: "{app}\app"; Description: "{cm:OpenApp}"; Flags: postinstall nowait skipifsilent
+; An update from inside the app runs Setup silently with /RELAUNCH=1: open the app again.
+Filename: "{app}\python\pythonw.exe"; Parameters: "{#AppExeArgs} {code:RelaunchArgs}"; WorkingDir: "{app}\app"; Flags: nowait; Check: IsRelaunch
 
 [UninstallDelete]
 ; Byte-code caches written at run time.
@@ -82,6 +84,23 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\python"
 
 [Code]
+function IsRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+{ Keeps a custom home folder (AGENT_SWARM_HOME) when Setup reopens the app. }
+function RelaunchArgs(Param: string): string;
+var
+  Home: string;
+begin
+  Home := ExpandConstant('{param:RELAUNCHHOME|}');
+  if Home = '' then
+    Result := ''
+  else
+    Result := '--home "' + Home + '"';
+end;
+
 function NeedsAddPath(Dir: string): Boolean;
 var
   Paths: string;

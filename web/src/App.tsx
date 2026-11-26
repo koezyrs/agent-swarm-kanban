@@ -289,6 +289,29 @@ export const App: React.FC = () => {
 
   const refreshVoid = useCallback(() => void refreshBoard(), [refreshBoard]);
 
+  const installUpdate = async () => {
+    const latest = board?.update?.latest;
+    if (!latest || !window.confirm(T.updateConfirm(latest))) return;
+    try {
+      await api.installUpdate();
+      notify(T.updateStarted);
+      void refreshBoard();
+    } catch (ex) {
+      notify(T.error((ex as Error).message));
+    }
+  };
+
+  const checkUpdate = async () => {
+    try {
+      const res = await api.checkUpdate();
+      if (res.error) notify(res.error);
+      else notify(res.available && res.latest ? T.updateFound(res.latest) : T.updateNone(res.current));
+      void refreshBoard();
+    } catch (ex) {
+      notify(T.error((ex as Error).message));
+    }
+  };
+
   const goTo = useCallback((next: ViewTab) => {
     setView(next);
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
@@ -367,6 +390,8 @@ export const App: React.FC = () => {
             onToggleNotify={() => void toggleNotify()}
             onToggleTheme={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
             onOpenSetup={() => goTo("setup")}
+            onInstallUpdate={() => void installUpdate()}
+            onCheckUpdate={() => void checkUpdate()}
           />
         </header>
 

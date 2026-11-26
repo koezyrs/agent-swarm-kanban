@@ -255,9 +255,24 @@ export interface WaitReason {
   at: string;
 }
 
+/** A newer release on GitHub and the progress of installing it. */
+export interface UpdateStatus {
+  current: string;
+  latest: string | null;
+  available: boolean;
+  /** Only an installed desktop copy updates itself; others link to the release page. */
+  can_install: boolean;
+  notes_url: string;
+  state: "idle" | "checking" | "downloading" | "installing" | "error";
+  progress: number;
+  error: string;
+  checked_at: number | null;
+}
+
 export interface BoardPayload {
   ok: boolean;
   settings: Settings;
+  update?: UpdateStatus;
   projects: Record<string, ProjectConfig>;
   workflows: Record<string, WorkflowConfig>;
   providers: Record<string, ProviderConfig>;

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { AlertTriangle, MoreHorizontal, WifiOff } from "lucide-react";
+import { AlertTriangle, Download, MoreHorizontal, WifiOff } from "lucide-react";
 import { readStorage, useDismiss, useNow, writeStorage } from "../hooks";
 import { T } from "../i18n";
 import type { BoardPayload, SystemAlert } from "../types";
@@ -22,6 +22,8 @@ interface StatusStripProps {
   onToggleNotify: () => void;
   onToggleTheme: () => void;
   onOpenSetup: () => void;
+  onInstallUpdate: () => void;
+  onCheckUpdate: () => void;
 }
 
 const DISMISSED_KEY = "agent-hq-dismissed-alerts";
@@ -44,6 +46,8 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
   onToggleNotify,
   onToggleTheme,
   onOpenSetup,
+  onInstallUpdate,
+  onCheckUpdate,
 }) => {
   const now = useNow(1000);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -74,6 +78,7 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
 
   const settings = board?.settings;
   const tick = board?.tick_status;
+  const update = board?.update;
   const running = board?.active_runs.length || 0;
   const retrySecs = connErr ? Math.max(0, Math.ceil((connErr.retryAt - now) / 1000)) : 0;
 
@@ -110,6 +115,24 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
       </div>
 
       <div className="strip-actions">
+        {update?.available && update.latest && (
+          update.state === "downloading" || update.state === "installing" ? (
+            <span className="badge tone-emerald">
+              <Download size={12} aria-hidden />
+              {update.state === "installing" ? T.updateInstalling : T.updateDownloading(Math.round(update.progress * 100))}
+            </span>
+          ) : update.can_install ? (
+            <button type="button" className="badge strip-alert tone-emerald" onClick={onInstallUpdate} title={update.error || undefined}>
+              <Download size={12} aria-hidden />
+              {T.updateAvailable(update.latest)}
+            </button>
+          ) : (
+            <a className="badge strip-alert tone-emerald" href={update.notes_url} target="_blank" rel="noreferrer" title={T.updateOpenRelease}>
+              <Download size={12} aria-hidden />
+              {T.updateAvailable(update.latest)}
+            </a>
+          )
+        )}
         {visibleAlerts.length > 0 && (
           <div className="popover-anchor" ref={alertsRef}>
             <button
@@ -231,6 +254,20 @@ export const StatusStrip: React.FC<StatusStripProps> = ({
                 <span>
                   <span className="menu-item-label">{T.menuSetup}</span>
                   <span className="menu-item-hint">{T.menuSetupHint}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitem"
+                onClick={() => {
+                  onCheckUpdate();
+                  setMenuOpen(false);
+                }}
+              >
+                <span>
+                  <span className="menu-item-label">{T.menuCheckUpdate}</span>
+                  {update && <span className="menu-item-hint">{T.menuVersion(update.current)}</span>}
                 </span>
               </button>
             </div>

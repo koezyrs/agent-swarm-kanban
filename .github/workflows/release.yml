@@ -1,0 +1,60 @@
+# Push a tag like v0.2.0 to test, build the Windows installer and publish it as a
+# GitHub Release. Installed copies of Agent Swarm find it and offer to update.
+# "Run workflow" (manual) builds the installer as an artifact without releasing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install Python packages
+        run: python -m pip install -e ".[dev]"
+
+      - name: Test
+        run: python -m pytest -q
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "" }
+          ./scripts/build-installer.ps1 -Version $version
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgentSwarm-Setup
+          path: build/installer/out/*.exe
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $setup = "build/installer/out/AgentSwarm-Setup-$($tag.TrimStart('v')).exe"
+          gh release create $tag $setup --title "Agent Swarm $tag" --generate-notes

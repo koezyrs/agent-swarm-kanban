@@ -79,6 +79,19 @@ export const T = {
   menuNotifyUnsupported: "Trình duyệt không hỗ trợ thông báo",
   menuTheme: "Giao diện tối",
   menuSetup: "Hướng dẫn bắt đầu",
+  menuCheckUpdate: "Kiểm tra bản mới",
+  menuVersion: (v: string) => `Đang dùng bản ${v}`,
+  updateAvailable: (v: string) => `Bản mới ${v}`,
+  updateDownloading: (pct: number) => `Đang tải bản mới ${pct}%`,
+  updateInstalling: "Đang cài bản mới...",
+  updateConfirm: (v: string) =>
+    `Cập nhật lên bản ${v}?
+
+Agent Swarm sẽ tải bản mới, tự đóng, cài đặt rồi mở lại (khoảng 1 phút). Các agent đang chạy trong Orca không bị dừng.`,
+  updateStarted: "Đang tải bản cập nhật. Agent Swarm sẽ tự mở lại sau khi cài xong.",
+  updateNone: (v: string) => `Bạn đang dùng bản mới nhất (${v}).`,
+  updateFound: (v: string) => `Có bản mới ${v}.`,
+  updateOpenRelease: "Xem trang tải về",
   menuSetupHint: "Kiểm tra công cụ, thêm agent và dự án",
   toastPaused: "Đã tạm dừng",
   toastResumed: "Đã tiếp tục",

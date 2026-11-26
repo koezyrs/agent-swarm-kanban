@@ -18,6 +18,7 @@ import type {
   ResolveBody,
   Settings,
   SetupStatus,
+  UpdateStatus,
   Task,
   TaskDetailPayload,
   TelemetryPayload,
@@ -158,6 +159,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  checkUpdate: () => request<UpdateStatus & { ok: boolean }>("/api/update/check", { method: "POST", body: "{}" }),
+
+  installUpdate: () => request<UpdateStatus & { ok: boolean }>("/api/update/install", { method: "POST", body: "{}" }),
 
   getSetup: (refresh = false) => request<SetupStatus>(`/api/setup${refresh ? "?refresh=1" : ""}`),
 

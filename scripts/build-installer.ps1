@@ -93,6 +93,9 @@ Copy-Item (Join-Path $root "config\studio.example.yaml") (Join-Path $app "config
 Copy-Item -Recurse (Join-Path $root "web\dist") (Join-Path $app "web\dist")
 Copy-Item (Join-Path $root "LICENSE"), (Join-Path $root "README.md") $app
 Get-ChildItem $app -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+# The installed app reports this version when it checks GitHub for updates.
+$initFile = Join-Path $app "engine\__init__.py"
+(Get-Content $initFile -Raw) -replace '__version__\s*=\s*"[^"]+"', "__version__ = `"$Version`"" | Set-Content $initFile -NoNewline -Encoding utf8
 Set-Content -Path (Join-Path $stage "hq.cmd") -Encoding ascii -Value @(
     "@echo off",
     "rem Agent Swarm command line (hq doctor, hq status, hq import-data <old folder>, ...)",

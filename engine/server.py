@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -36,7 +37,7 @@ from engine.config_writer import (
     write_role_prompt,
 )
 from engine.db import Database, normalize_allowed_paths, utc_now_iso
-from engine import delivery, machine_admin, project_icons, setup_check
+from engine import delivery, machine_admin, project_icons, setup_check, updater
 from engine.project_overview import project_overview
 from engine.delivery import DeliveryError
 from engine.dispatcher import Dispatcher, collect_backoff_active, load_collect_failures
@@ -84,6 +85,9 @@ class ServerContext:
     agent_api: ThreadingHTTPServer | None = None
     # Set by the desktop app: brings its window to the front (a second launch asks for this).
     desktop_show: Callable[[], None] | None = None
+    # Set by the desktop app: quits it (an update installs once the app has exited).
+    desktop_quit: Callable[[], None] | None = None
+    updater: updater.Updater = field(default_factory=lambda: updater.Updater())
 
 
 def _detect_tailscale_info() -> dict[str, Any]:
@@ -749,6 +753,18 @@ def _make_handler(ctx: ServerContext):
                     )
                     return
 
+                # /api/update: newer release on GitHub, and installing it
+                if method == "GET" and path == "/api/update":
+                    self._send_json(200, {"ok": True, **ctx.updater.status()})
+                    return
+                if method == "POST" and path == "/api/update/check":
+                    self._send_json(200, {"ok": True, **ctx.updater.check()})
+                    return
+                if method == "POST" and path == "/api/update/install":
+                    begin_update(ctx)
+                    self._send_json(202, {"ok": True, **ctx.updater.status()})
+                    return
+
                 # POST /api/desktop/show: a second launch of the desktop app shows this window
                 if method == "POST" and path == "/api/desktop/show":
                     if ctx.desktop_show is not None:
@@ -781,6 +797,7 @@ def _make_handler(ctx: ServerContext):
                             "wait_reasons": wait_reasons,
                             "attention": _attention_map(ctx.db, tasks),
                             "system_alerts": _system_alerts(ctx, wait_reasons),
+                            "update": ctx.updater.status(),
                             "workspaces": {
                                 slug: delivery.workspace_of(p) for slug, p in cfg.projects.items()
                             },
@@ -1981,6 +1998,31 @@ def create_app_server(
     return httpd, ctx, stop_event
 
 
+def begin_update(ctx: ServerContext) -> None:
+    """Download the newer release and install it after the desktop app quits (in the background)."""
+    status = ctx.updater.status()
+    if not status["available"]:
+        raise ValueError("Không có bản mới để cài.")
+    if not status["can_install"]:
+        raise ValueError("Bản này không tự cập nhật được: tải file cài từ trang Releases.")
+    if ctx.desktop_quit is None:
+        raise ValueError("Chỉ cập nhật được khi chạy bằng app desktop.")
+    if status["state"] in ("downloading", "installing"):
+        return
+    if delivery.running_build(ctx.db):
+        raise ValueError("Đang có bản build chạy. Chờ build xong rồi cập nhật.")
+    quit_app = ctx.desktop_quit
+
+    def run() -> None:
+        try:
+            setup = ctx.updater.download(updater.updates_dir())
+            ctx.updater.install(setup, quit_app=quit_app)
+        except Exception as exc:  # noqa: BLE001 - shown in the UI through updater.status()
+            print(f"Update failed: {exc}", flush=True)
+
+    threading.Thread(target=run, name="AgentSwarm-Update", daemon=True).start()
+
+
 class RunningServer:
     """A started app server: the HTTP server, its context, and how to stop it."""
 
@@ -2028,6 +2070,8 @@ def start_server(
     print(f"Agent Swarm server listening on http://{host}:{httpd.server_port}", flush=True)
     ctx.agent_api = _start_agent_api(ctx)
     threading.Thread(target=_refresh_icons, args=(ctx,), name="project-icons", daemon=True).start()
+    if updater.can_self_update() and not os.environ.get("AGENT_SWARM_NO_UPDATE_CHECK"):
+        ctx.updater.start_background_checks(stop_event)
     running = RunningServer(httpd, ctx, stop_event)
     if background:
         running.thread = threading.Thread(target=httpd.serve_forever, name="AgentSwarm-HTTP", daemon=True)
