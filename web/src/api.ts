@@ -17,6 +17,7 @@ import type {
   RoleConfig,
   ResolveBody,
   Settings,
+  SetupStatus,
   Task,
   TaskDetailPayload,
   TelemetryPayload,
@@ -157,6 +158,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  getSetup: (refresh = false) => request<SetupStatus>(`/api/setup${refresh ? "?refresh=1" : ""}`),
+
+  uploadStudioPreset: (content: string) =>
+    request<SetupStatus>("/api/setup/studio", { method: "POST", body: JSON.stringify({ content }) }),
 
   getOrcaAgents: () =>
     request<{ ok: boolean; agents: Array<{ id: string; name: string; default?: boolean }> }>(

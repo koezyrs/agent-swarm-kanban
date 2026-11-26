@@ -36,7 +36,7 @@ from engine.config_writer import (
     write_role_prompt,
 )
 from engine.db import Database, normalize_allowed_paths, utc_now_iso
-from engine import delivery, machine_admin, project_icons
+from engine import delivery, machine_admin, project_icons, setup_check
 from engine.project_overview import project_overview
 from engine.delivery import DeliveryError
 from engine.dispatcher import Dispatcher, collect_backoff_active, load_collect_failures
@@ -1327,6 +1327,18 @@ def _make_handler(ctx: ServerContext):
                         updated_cfg = delete_role(ctx.config_dir, role_id)
                         self._send_json(200, {"ok": True, "roles": updated_cfg.roles})
                         return
+
+                # GET /api/setup: first-run checks for the getting-started screen
+                if method == "GET" and path == "/api/setup":
+                    refresh = (query.get("refresh") or [""])[0] in ("1", "true", "yes")
+                    self._send_json(200, setup_check.setup_status(cfg, ctx.orca, refresh=refresh))
+                    return
+
+                if method == "POST" and path == "/api/setup/studio":
+                    body = self._read_json_body()
+                    setup_check.save_studio_preset(ctx.config_dir, str(body.get("content") or ""))
+                    self._send_json(200, setup_check.setup_status(load_config(ctx.config_dir), ctx.orca))
+                    return
 
                 # /api/providers
                 if method == "GET" and path == "/api/providers":

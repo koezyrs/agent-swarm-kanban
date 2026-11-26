@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Archive, FolderGit2, Inbox, Kanban, Users } from "lucide-react";
+import { Archive, FolderGit2, Inbox, Kanban, Rocket, Users } from "lucide-react";
 import { api } from "./api";
 import { readStorage } from "./hooks";
 import { T } from "./i18n";
@@ -14,13 +14,14 @@ import { ArchiveView } from "./components/ArchiveView";
 import { BoardView } from "./components/BoardView";
 import { InboxView } from "./components/InboxView";
 import { ProjectsTelemetryView } from "./components/ProjectsTelemetryView";
+import { SetupView } from "./components/SetupView";
 import { LAST_PROJECTS_KEY, emptyDraft, type QuickDraft } from "./components/QuickAdd";
 import { StatusStrip, type ConnectionError } from "./components/StatusStrip";
 import { TaskDrawer } from "./components/TaskDrawer";
 import { TeamMatrixView } from "./components/TeamMatrixView";
 import type { AttentionAction, BoardPayload, Task } from "./types";
 
-type ViewTab = "inbox" | "board" | "team" | "projects" | "archive";
+type ViewTab = "inbox" | "board" | "team" | "projects" | "archive" | "setup";
 type ThemeMode = "light" | "dark";
 
 interface Toast {
@@ -51,7 +52,7 @@ export const App: React.FC = () => {
   const startView = ((): ViewTab => {
     const v = startParams.get("view");
     if (startParams.get("project")) return "projects";
-    return v === "board" || v === "team" || v === "projects" || v === "archive" ? v : "inbox";
+    return v === "board" || v === "team" || v === "projects" || v === "archive" || v === "setup" ? v : "inbox";
   })();
   const [view, setView] = useState<ViewTab>(startView);
   const [visited, setVisited] = useState<Set<ViewTab>>(() => new Set(["inbox", startView]));
@@ -288,10 +289,19 @@ export const App: React.FC = () => {
 
   const refreshVoid = useCallback(() => void refreshBoard(), [refreshBoard]);
 
-  const goTo = (next: ViewTab) => {
+  const goTo = useCallback((next: ViewTab) => {
     setView(next);
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
-  };
+  }, []);
+
+  // A fresh install has no agents or projects yet: open the getting-started page once.
+  const needsSetup = board !== null && (Object.keys(board.providers).length === 0 || Object.keys(board.projects).length === 0);
+  const setupShown = useRef(false);
+  useEffect(() => {
+    if (!board || setupShown.current) return;
+    setupShown.current = true;
+    if (needsSetup && view === "inbox") goTo("setup");
+  }, [board, needsSetup, view, goTo]);
 
   const navItems: Array<{ id: ViewTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: "inbox", label: T.navInbox, icon: <Inbox size={17} />, badge: attentionCount },
@@ -299,6 +309,7 @@ export const App: React.FC = () => {
     { id: "team", label: T.navTeam, icon: <Users size={17} /> },
     { id: "projects", label: T.navProjects, icon: <FolderGit2 size={17} /> },
     { id: "archive", label: T.navArchive, icon: <Archive size={17} /> },
+    ...(needsSetup || view === "setup" ? [{ id: "setup" as ViewTab, label: T.navSetup, icon: <Rocket size={17} /> }] : []),
   ];
 
   return (
@@ -389,6 +400,17 @@ export const App: React.FC = () => {
                     notify={notify}
                     initialProject={startParams.get("project")}
                     initialSection={startParams.get("section")}
+                  />
+                </div>
+              )}
+              {visited.has("setup") && (
+                <div hidden={view !== "setup"}>
+                  <SetupView
+                    active={view === "setup"}
+                    notify={notify}
+                    onRefresh={refreshBoard}
+                    onGoProjects={() => goTo("projects")}
+                    onDone={() => goTo("inbox")}
                   />
                 </div>
               )}

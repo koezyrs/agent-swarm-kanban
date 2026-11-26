@@ -79,20 +79,23 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+def _read_optional_yaml(path: Path) -> dict[str, Any]:
+    """A config file a fresh install does not have yet: {} when missing."""
+    return _read_yaml(path) if path.exists() else {}
+
+
 def load_config(config_dir: Path | str | None = None) -> AgentSwarmConfig:
     cfg_dir = Path(config_dir) if config_dir else paths.config_dir()
     root_dir = cfg_dir.parent
     seed_default_files(cfg_dir)
 
-    providers = _read_yaml(cfg_dir / "providers.yaml").get("providers", {})
+    providers = _read_optional_yaml(cfg_dir / "providers.yaml").get("providers") or {}
     roles = _read_yaml(cfg_dir / "roles.yaml").get("roles", {})
     workflows = _read_yaml(cfg_dir / "workflows.yaml").get("workflows", {})
-    projects = _read_yaml(cfg_dir / "projects.yaml").get("projects", {})
+    projects = _read_optional_yaml(cfg_dir / "projects.yaml").get("projects") or {}
     machines_file = cfg_dir / "machines.yaml"
     machines_raw = _read_yaml(machines_file) if machines_file.exists() else {}
 
-    if not providers:
-        raise ConfigError("providers.yaml defines no providers")
     if not roles:
         raise ConfigError("roles.yaml defines no roles")
     if not workflows:
@@ -261,17 +264,27 @@ def resolve_role(
             continue
         prov_cfg = config.providers.get(prov_id)
         if not prov_cfg:
-            raise ConfigError(f"Unknown provider {prov_id!r} referenced by role {role_id!r}")
+            continue
         vendor = prov_cfg.get("vendor", prov_id)
         if vendor in forbidden_vendors:
             continue
         return _build_resolved_role(config, role_id, role_cfg, cand)
+
+    # None of the role's providers is set up here: use any provider that is.
+    named = {c.get("provider") for c in ordered_candidates}
+    if not any(p in config.providers for p in named):
+        for prov_id, prov_cfg in config.providers.items():
+            if prov_id in excluded or prov_cfg.get("vendor", prov_id) in forbidden_vendors:
+                continue
+            return _build_resolved_role(config, role_id, role_cfg, {"provider": prov_id})
 
     if cross_target and implementer_provider:
         raise ConfigError(
             f"No cross-vendor provider available for role {role_id!r} "
             f"excluding implementer {implementer_provider!r} (excluded={sorted(excluded)})"
         )
+    if not config.providers:
+        raise ConfigError(f"No agent is set up yet, so role {role_id!r} cannot run. Add one in Team & Models.")
     raise ConfigError(
         f"No available provider for role {role_id!r} (excluded={sorted(excluded)})"
     )

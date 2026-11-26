@@ -556,3 +556,35 @@ export interface ResolveBody {
   text?: string;
   answers?: Record<string, string[]>;
 }
+
+/** GET /api/setup: first-run checks for the getting-started screen. */
+export interface SetupTool {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+  url: string;
+}
+
+export interface SetupAgent {
+  id: string;
+  label: string;
+  vendor: string;
+  url: string;
+  installed: boolean;
+  /** Provider that already launches this agent, or null when not added yet. */
+  provider_id: string | null;
+}
+
+export interface SetupStatus {
+  ok: boolean;
+  tools: SetupTool[];
+  tools_ok: boolean;
+  agents: SetupAgent[];
+  provider_count: number;
+  vendor_count: number;
+  cross_vendor_ready: boolean;
+  project_count: number;
+  studio_name: string | null;
+  complete: boolean;
+}

@@ -114,14 +114,14 @@ def upsert_role(config_dir: Path | str, role_id: str, role_data: dict[str, Any])
         elif existing.get("fallback"):
             merged["fallback"] = existing["fallback"]
 
-        # Validate provider references before saving
-        for key in ("primary",):
-            if key in merged and merged[key].get("provider") not in cfg.providers:
-                raise ConfigError(f"Unknown provider {merged[key].get('provider')!r}")
+        # Validate the provider references the caller sent. Inherited ones may name
+        # providers this person does not have; resolve_role skips those.
+        sent = [role_data.get("primary")] if role_data.get("primary") else []
         for lst_key in ("fallback", "candidates"):
-            for item in merged.get(lst_key) or []:
-                if item.get("provider") not in cfg.providers:
-                    raise ConfigError(f"Unknown provider {item.get('provider')!r}")
+            sent.extend(role_data.get(lst_key) or [])
+        for item in sent:
+            if isinstance(item, dict) and item.get("provider") not in cfg.providers:
+                raise ConfigError(f"Unknown provider {item.get('provider')!r}")
 
         roles_map[clean_id] = merged
         roles_doc["roles"] = roles_map
@@ -243,10 +243,12 @@ def add_provider(
         if mc < 1 or mc > 16:
             raise ConfigError("max_concurrent must be between 1 and 16")
 
+        # Tier names used by the built-in roles; no model means the agent's default.
         default_tiers = {
             "strong": {"model": None, "effort": None},
             "balanced": {"model": None, "effort": None},
             "fast": {"model": None, "effort": None},
+            "long_context": {"model": None, "effort": None},
         }
         tiers_raw = data.get("tiers")
         tiers = tiers_raw if isinstance(tiers_raw, dict) and tiers_raw else default_tiers
