@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-swarm"
+version = "0.1.0"
+description = "Personal AI Agent Team Orchestration Engine for Unity Game Dev + Self-hosted GitLab + Orca"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+# Small JPEG previews for review images in the web UI (falls back to full images without it).
+images = [
+    "Pillow>=10.0",
+]
+
+[project.scripts]
+agent-swarm = "engine.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,10 @@
+# Optional studio preset. Copy to studio.yaml (in your config folder) and fill in
+# your team's values. studio.yaml is not committed: share it inside your team.
+studio:
+  name: My Studio
+  # Used when a new project's GitLab host cannot be read from its git remote.
+  default_gitlab_host: git.example.com
+  # Text in a project's .gitlab-ci.yml that means MR pipelines are off and CI runs
+  # on branches only (for example the name of your shared CI template).
+  branch_only_ci_markers:
+    - my-unity-ci-template

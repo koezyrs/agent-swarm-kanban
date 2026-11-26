@@ -1,0 +1,66 @@
+workflows:
+  bugfix-fast:
+    description: "Fast bugfix/parameter tweak: skips formal spec planning, enforces guards + CI + cross-vendor review."
+    stages:
+      - implementer
+      - ci_running
+      - reviewer
+    skip_planning: true
+    auto_proceed_plan: true
+    max_implement_iterations: 4
+    max_ci_fix_attempts: 4
+    max_review_rounds: 2
+    wall_clock_timeout_minutes: 60
+    max_run_minutes: 240
+    role_overrides:
+      implementer:
+        tier: fast
+
+  feature-mechanic:
+    description: "Standard feature or gameplay mechanic: Spec/Plan (auto-proceeds if unambiguous) -> Implement -> CI -> Cross-Review."
+    stages:
+      - planner
+      - implementer
+      - ci_running
+      - reviewer
+    skip_planning: false
+    auto_proceed_plan: true
+    max_implement_iterations: 5
+    max_ci_fix_attempts: 4
+    max_review_rounds: 2
+    wall_clock_timeout_minutes: 120
+    max_run_minutes: 240
+
+  sdk-upgrade:
+    description: "SDK / Mediation / Android Target upgrade: Long-context research -> Plan -> Strict orphan-meta Implement -> CI -> Cross-Review."
+    stages:
+      - researcher
+      - planner
+      - implementer
+      - ci_running
+      - reviewer
+    skip_planning: false
+    auto_proceed_plan: true
+    council_review: false
+    strict_orphan_meta: true
+    max_implement_iterations: 5
+    max_ci_fix_attempts: 5
+    max_review_rounds: 2
+    wall_clock_timeout_minutes: 120
+    max_run_minutes: 240
+
+  solo-game-epic:
+    description: "End-to-end solo game development decomposed into vertical slices with playtest gates."
+    stages:
+      - solo_director
+      - implementer
+      - ci_running
+      - reviewer
+    skip_planning: false
+    auto_proceed_plan: true
+    slice_mode: true
+    max_implement_iterations: 6
+    max_ci_fix_attempts: 4
+    max_review_rounds: 2
+    wall_clock_timeout_minutes: 120
+    max_run_minutes: 240

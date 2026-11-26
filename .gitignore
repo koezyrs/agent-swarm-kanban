@@ -1,0 +1,21 @@
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.*
+*.log
+*.egg-info/
+dist/
+build/
+web/node_modules/
+web/dist/
+.vscode/
+.idea/
+
+# Personal config: each install keeps its own. Built-in defaults live in config/defaults/.
+config/*.yaml
+!config/studio.example.yaml
+projects/

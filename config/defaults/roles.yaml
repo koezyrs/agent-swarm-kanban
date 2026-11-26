@@ -1,0 +1,77 @@
+roles:
+  researcher:
+    title: SDK & Codebase Researcher
+    permissions: read_only
+    prompt: prompts/researcher.md
+    primary:
+      provider: antigravity
+      tier: long_context
+    fallback:
+    - provider: codex
+      tier: balanced
+    - provider: claude
+      tier: balanced
+    purpose: Read large SDK docs, changelogs, and codebase areas; compress into a
+      <5K token brief.
+  planner:
+    title: Lead Architect / Planner
+    permissions: read_only
+    prompt: prompts/planner.md
+    primary:
+      provider: claude
+      tier: strong
+    fallback:
+    - provider: codex
+      tier: strong
+    purpose: Author spec.md and plan.md, surface ambiguities (Clarify), and assign
+      file ownership.
+  implementer:
+    title: Game Feature / Bugfix Worker
+    permissions: workspace_write
+    prompt: prompts/implementer.md
+    purpose: Implement bounded task/subtask on isolated agent/* worktree, pass Unity
+      guards, open Draft MR.
+    primary:
+      provider: claude
+      tier: balanced
+    fallback:
+    - provider: claude
+      tier: balanced
+  ci_fixer:
+    title: CI & Build Self-Healer
+    permissions: workspace_write
+    prompt: prompts/ci_fixer.md
+    purpose: Diagnose filtered GitLab CI build/test errors and fix root cause without
+      weakening tests.
+    primary:
+      provider: claude
+      tier: balanced
+    fallback:
+    - provider: claude
+      tier: balanced
+  reviewer:
+    title: Cross-Vendor Code & Spec Verifier
+    permissions: read_only
+    prompt: prompts/reviewer.md
+    purpose: Independently review MR diff against spec.md and Unity Game Dev Checklist
+      using a different vendor than implementer.
+    cross_vendor_with: implementer
+    candidates:
+    - provider: claude
+      tier: strong
+    - provider: codex
+      tier: strong
+    - provider: antigravity
+      tier: long_context
+  solo_director:
+    title: Solo Game Producer / Architect
+    permissions: read_only
+    prompt: prompts/solo_director.md
+    primary:
+      provider: claude
+      tier: strong
+    fallback:
+    - provider: codex
+      tier: strong
+    purpose: Decompose solo-game epics into vertical slices with disjoint file ownership
+      and playtest gates.
